@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 from scipy import signal
 from scipy.io import wavfile
 import os
+from scipy.signal import freqz
 
 
 def design_kaiser_bandpass_filter(
@@ -84,101 +85,45 @@ def plot_results(
     output_filename,
 ):
     """
-    Create comprehensive plots of the filtering results
+    Create clear, focused plots of the filtering results.
     """
-    # Create time axis
-    duration = len(original_audio) / fs
-    time = np.linspace(0, duration, len(original_audio))
+    import matplotlib.pyplot as plt
 
-    # Limit plot to first 3 seconds for clarity
-    plot_samples = min(int(3 * fs), len(original_audio))
-    time_plot = time[:plot_samples]
+    # Zoomed-in region (first 0.05 seconds or up to 2000 samples)
+    zoom_samples = min(int(0.05 * fs), 2000, len(original_audio))
+    t = np.arange(zoom_samples) / fs
 
-    # Create figure with subplots
-    fig = plt.figure(figsize=(15, 12))
+    plt.figure(figsize=(12, 8))
 
-    # 1. Original vs Noisy Signal
-    plt.subplot(2, 2, 1)
-    plt.plot(
-        time_plot,
-        original_audio[:plot_samples],
-        "b-",
-        alpha=0.7,
-        label="Original",
-        linewidth=0.8,
-    )
-    plt.plot(
-        time_plot,
-        noisy_audio[:plot_samples],
-        "r-",
-        alpha=0.7,
-        label="Noisy",
-        linewidth=0.8,
-    )
-    plt.title("Original vs Noisy Speech Signal (First 3 seconds)")
-    plt.xlabel("Time (seconds)")
+    # 1. Original Audio (Zoomed In)
+    plt.subplot(3, 1, 1)
+    plt.plot(t, original_audio[:zoom_samples], label="Original", color='gray')
+    plt.title("Original Audio (Zoomed In)")
+    plt.xlabel("Time [s]")
     plt.ylabel("Amplitude")
     plt.legend()
-    plt.grid(True, alpha=0.3)
-    plt.xlim([0, min(3, duration)])
+    plt.grid(alpha=0.3)
 
-    # 2. Filtered Signal
-    plt.subplot(2, 2, 2)
-    plt.plot(
-        time_plot,
-        noisy_audio[:plot_samples],
-        "r-",
-        alpha=0.5,
-        label="Noisy",
-        linewidth=0.8,
-    )
-    plt.plot(
-        time_plot,
-        filtered_audio[:plot_samples],
-        "g-",
-        alpha=0.8,
-        label="Filtered",
-        linewidth=0.8,
-    )
-    plt.title("Noisy vs Filtered Speech Signal (First 3 seconds)")
-    plt.xlabel("Time (seconds)")
+    # 2. Filtered Audio (Zoomed In)
+    plt.subplot(3, 1, 2)
+    plt.plot(t, filtered_audio[:zoom_samples], label="Filtered", color='blue')
+    plt.title("Filtered Audio (Zoomed In)")
+    plt.xlabel("Time [s]")
     plt.ylabel("Amplitude")
     plt.legend()
-    plt.grid(True, alpha=0.3)
-    plt.xlim([0, min(3, duration)])
+    plt.grid(alpha=0.3)
 
-    # 3. Filter Frequency Response
-    plt.subplot(2, 2, 3)
-    w, h = signal.freqz(filter_coeffs, 1, worN=8000, fs=fs)
-    plt.plot(w, 20 * np.log10(abs(h)), "b-", linewidth=2)
-    plt.axvline(
-        lowcut, color="r", linestyle="--", alpha=0.7, label=f"Lower cutoff: {lowcut} Hz"
-    )
-    plt.axvline(
-        highcut,
-        color="r",
-        linestyle="--",
-        alpha=0.7,
-        label=f"Upper cutoff: {highcut} Hz",
-    )
-    plt.title("FIR Bandpass Filter Frequency Response")
-    plt.xlabel("Frequency (Hz)")
-    plt.ylabel("Magnitude (dB)")
-    plt.grid(True, alpha=0.3)
+    # 3. Bandpass FIR Filter Frequency Response
+    plt.subplot(3, 1, 3)
+    w, h = freqz(filter_coeffs, worN=8000, fs=fs)
+    plt.plot(w, 20 * np.log10(np.abs(h)), color='purple')
+    plt.axvline(lowcut, color="red", linestyle="--", alpha=0.7, label=f"Lower cutoff: {lowcut} Hz")
+    plt.axvline(highcut, color="red", linestyle="--", alpha=0.7, label=f"Upper cutoff: {highcut} Hz")
+    plt.title(f"Bandpass FIR Filter Frequency Response ({lowcut}–{highcut} Hz)")
+    plt.xlabel("Frequency [Hz]")
+    plt.ylabel("Magnitude [dB]")
+    plt.grid(alpha=0.3)
     plt.legend()
-    plt.xlim([0, fs / 2])
-    plt.ylim([-100, 5])
-
-    # 4. Spectrograms comparison
-    plt.subplot(2, 2, 4)
-    # Spectrogram of filtered signal
-    f, t, Sxx = signal.spectrogram(filtered_audio, fs, nperseg=1024)
-    plt.pcolormesh(t, f, 10 * np.log10(Sxx + 1e-10), shading="gouraud", cmap="viridis")
-    plt.title("Spectrogram of Filtered Signal")
-    plt.xlabel("Time (seconds)")
-    plt.ylabel("Frequency (Hz)")
-    plt.colorbar(label="Power (dB)")
-    plt.ylim([0, 4000])  # Focus on speech frequencies
 
     plt.tight_layout()
 
@@ -306,8 +251,10 @@ def process_speech_audio(
 # Example usage and demonstration
 if __name__ == "__main__":
     # Example usage
-    input_file = "inputs/english_speech_noisy.wav"  # Replace with your input file path
-    output_file = f"outputs/filtered_speech_{os.path.splitext(os.path.basename(input_file))[0]}.wav"  # Output file path
+    input_file = (
+        "inputs/noisy_english_guy.wav"  # Replace with your input file path
+    )
+    output_file = f"outputs/filtered_{os.path.splitext(os.path.basename(input_file))[0]}.wav"  # Output file path
 
     # You can adjust these parameters based on your specific needs:
     # - For telephone quality speech: lowcut=300, highcut=3400
